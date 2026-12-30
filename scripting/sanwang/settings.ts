@@ -36,6 +36,21 @@ export function setName(tel: string, name: string) {
 }
 
 // ────────────────────────────────────────────────────────────
+// 全速流量额度: 手机号 → GB. 不限量套餐 (达量限速) 运营商不给总量,
+// 用户手动填全速额度后, 按已用量算剩余全速流量; 留空/删掉恢复不限量口径
+// ────────────────────────────────────────────────────────────
+const CAPS_KEY = 'cmcc.fullSpeedCaps'
+export const getFullSpeedCaps = () => read<Record<string, number>>(CAPS_KEY, {})
+export function getFullSpeedCap(tel: string): number | undefined {
+  const gb = getFullSpeedCaps()[tel]
+  return typeof gb === 'number' && gb > 0 ? gb : undefined
+}
+export function setFullSpeedCap(tel: string, gb: number | undefined) {
+  const { [tel]: _, ...rest } = getFullSpeedCaps()
+  write(CAPS_KEY, gb && gb > 0 ? { ...rest, [tel]: gb } : rest)
+}
+
+// ────────────────────────────────────────────────────────────
 // 外观: 素净 (跟随系统) / 自定义 (纯色或图片), 和 loon-panel 相同
 // ────────────────────────────────────────────────────────────
 export type Look = {

@@ -23,9 +23,9 @@
 
 浅色白底、深色深灰底，跟随系统切换；也可在「外观」里换纯色或相册图片背景。点小组件右上角的时间可以立即刷新。今日额度、用量月报要本机记几天历史才准。
 
-![多号样式](https://raw.githubusercontent.com/MaYIHEI/patch/main/assets/sanwang-multi.jpg)
+![多号样式](https://raw.githubusercontent.com/inertia-fire/patch/main/assets/sanwang-multi.jpg)
 
-![单号样式](https://raw.githubusercontent.com/MaYIHEI/patch/main/assets/sanwang-single.jpg)
+![单号样式](https://raw.githubusercontent.com/inertia-fire/patch/main/assets/sanwang-single.jpg)
 
 图中号码和金额均为虚构。
 
@@ -36,7 +36,7 @@
 iPhone 上点击下方链接, Scripting 会自动导入:
 
 ```
-scripting://import_scripts?urls=%5B%22https%3A%2F%2Fwww.imarkr.com%2Fapi%2Fgithub%2Fdownload%2FMaYIHEI%2Fpatch%2Fscripting%2Fsanwang.zip%22%5D
+scripting://import_scripts?urls=%5B%22https%3A%2F%2Fwww.imarkr.com%2Fapi%2Fgithub%2Fdownload%2Finertia-fire%2Fpatch%2Fscripting%2Fsanwang.zip%22%5D
 ```
 
 已装旧版「中国移动」组件的不要点上面的链接 (会另装一个没有账号的新组件), 在 App 的「设置 → 检查更新」里更新, 账号和桌面小组件都保留。
@@ -78,6 +78,7 @@ scripting://import_scripts?urls=%5B%22https%3A%2F%2Fwww.imarkr.com%2Fapi%2Fgithu
 |---|---|---|
 | BoxJS 域名 | `boxjs.com` | 「设置」里改，和你 BoxJS 的访问域名一致 |
 | 刷新间隔 | 2 小时 | 「设置」里改，1 / 2 / 4 小时，或自定义 15 分钟到 24 小时 |
+| 全速流量额度 | 未设置 | 不限量套餐（达量限速）在「账号 → 某个号 → 全速流量额度」里按号填 GB，如 `40`；填了以后小组件按已用量显示全速流量的已用、剩余和进度，留空恢复不限量口径 |
 
 凭证只存在本机 Keychain，查询结果缓存 5 分钟；本机历史只存余额和剩余量，保留 62 天。
 
@@ -104,6 +105,7 @@ scripting://import_scripts?urls=%5B%22https%3A%2F%2Fwww.imarkr.com%2Fapi%2Fgithu
 
 | 日期 | 版本 | 变更 |
 |---|---|---|
+| 2026-12-30 | 3.2.0 | 不限量套餐（如联通冰激凌达量限速）可按号手动填全速流量额度（GB）：从逐包明细取通用已用量，小组件和账号详情按「已用 / 全速额度」显示全速剩余与进度，近 7 天与预测也按全速剩余记录；未填时账号详情显示已用量，小组件不画无比例的流量条 |
 | 2026-12-27 | 3.1.1 | 正式版: 修复用一键登录抓到凭证的中国移动号续期失败、提示「登录已过期」(要先更新 paperclip 签到脚本, 划掉中国移动 App 重开, 再点一次「从 BoxJS 导入」; 其他号不受影响); 支持首页看板的话费流量卡, 共享给它的只有备注、尾号和用量, 没有完整手机号和登录凭证 |
 | 2026-12-22 | 3.0.5 | 首页话费卡: 有备注的号只显示备注, 不再带尾号 |
 | 2026-12-22 | 3.0.4 | 首页看板可以在后台叫三网组件查一次, 话费自动更新, 不打开界面; 间隔跟设置里的刷新间隔一致 |

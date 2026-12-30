@@ -159,6 +159,47 @@ function buildAccount(tel: string, summary: any, detail: any, bal: any, pkg: any
     return { totalMB: used + remain, usedMB: used, remainMB: remain }
   }
 
+  // 不限量套餐 (如冰激凌达量限速): flowSumList 里通用流量可能没有数值型剩余量,
+  // 但逐包明细 resources[].details[] 里 limited="1" 的包有已用量 use (单位 MB).
+  // 定向/免流包 (mlresources、名字带免流/定向/畅视) 不算进通用已用.
+  const directedName = (d: any) => /免流|定向|畅视/.test(`${d?.feePolicyName ?? ''} ${d?.addUpItemName ?? ''}`) || String(d?.addupItemCode ?? '') === '40008'
+  const flowPackages: any[] = []
+  const seenPkg = new Set<string>()
+  for (const [key, groups] of Object.entries(detail ?? {})) {
+    if (!Array.isArray(groups) || key === 'mlresources' || key.toLowerCase() === 'usepercent') continue
+    for (const g of groups) {
+      if (String(g?.type ?? '').toLowerCase() !== 'flow' || !Array.isArray(g?.details)) continue
+      for (const d of g.details) {
+        if (!d || typeof d !== 'object' || directedName(d)) continue
+        const id = `${d.feePolicyId ?? ''}#${d.addupItemCode ?? ''}#${d.feePolicyName ?? ''}`
+        if (id !== '##' && seenPkg.has(id)) continue
+        seenPkg.add(id)
+        flowPackages.push(d)
+      }
+    }
+  }
+  const unlimitedPkgs = flowPackages.filter(d => String(d.limited) === '1')
+  // 共享套餐的 use 是主副卡合计, viceCardlist 里 currentLoginFlag="1" 的才是本号已用
+  const pkgUsed = (list: any[]) => list.reduce((sum, d) => {
+    const vice = Array.isArray(d.viceCardlist) ? d.viceCardlist : []
+    const mine = vice.length > 1 ? vice.find((c: any) => String(c?.currentLoginFlag) === '1') : undefined
+    return sum + Math.max(0, num(mine?.use) ?? num(d.use) ?? num(d.xexceedvalue) ?? 0)
+  }, 0)
+  // 汇总兜底: summary.sum 是全部已用, freeFlow 是免流已用, 相减是通用已用
+  const sumUsed = num(detail?.summary?.sum), freeUsed = num(detail?.summary?.freeFlow) ?? 0
+  const general = ((): FlowPart | undefined => {
+    const base = part('1')
+    if (unlimitedPkgs.length) {
+      // 有不限量包时以逐包已用为准 (含同组有限包的已用, 一起占全速额度);
+      // flowSumList 的已用若更大, 说明逐包明细不全, 取大者
+      const used = Math.max(pkgUsed(flowPackages), base?.usedMB ?? 0)
+      return { totalMB: 0, usedMB: used, remainMB: 0, unlimited: true }
+    }
+    if (base) return base
+    const used = flowPackages.length ? pkgUsed(flowPackages) : sumUsed !== undefined ? Math.max(0, sumUsed - freeUsed) : undefined
+    return used === undefined ? undefined : { totalMB: 0, usedMB: used, remainMB: 0, unlimited: true }
+  })()
+
   const v = (detail?.resources ?? []).find((x: any) => String(x.type).toLowerCase() === 'voice')
   const vRemain = num(v?.remainResource), vUsed = num(v?.userResource)
 
@@ -171,7 +212,7 @@ function buildAccount(tel: string, summary: any, detail: any, bal: any, pkg: any
   return {
     balance,
     monthFee: num(bal?.realfeecust),
-    general: part('1'),
+    general,
     targeted: part('2'),
     voice: vRemain !== undefined && vUsed !== undefined ? { total: vRemain + vUsed, used: vUsed, remain: vRemain } : undefined,
     points: num(item('point')?.number),

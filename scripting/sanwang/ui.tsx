@@ -137,8 +137,10 @@ export type Meter = {
 
 export function metersOf(a: Account): Meter[] {
   const out: Meter[] = []
-  for (const [key, label, f] of [['gen', '通用', a.general], ['tgt', '定向', a.targeted]] as const) {
-    if (f) out.push({ key, label, remain: f.remainMB, total: f.totalMB, used: f.usedMB, percent: f.totalMB > 0 ? (f.remainMB / f.totalMB) * 100 : 0 })
+  for (const [key, label, f] of [['gen', a.general?.capped ? '全速' : '通用', a.general], ['tgt', '定向', a.targeted]] as const) {
+    // 不限量且没设全速额度时 totalMB 为 0: 没有剩余比例可画, 不进额度条
+    // (已用量在账号详情里单独显示, 设了全速额度后这里就是「全速」一条)
+    if (f && f.totalMB > 0) out.push({ key, label, remain: f.remainMB, total: f.totalMB, used: f.usedMB, percent: Math.min(100, Math.max(0, (f.remainMB / f.totalMB) * 100)) })
   }
   const v = a.voice
   if (v && v.total > 0) out.push({ key: 'voice', label: '语音', remain: v.remain, total: v.total, used: v.used, percent: (v.remain / v.total) * 100 })

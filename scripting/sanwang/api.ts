@@ -10,7 +10,7 @@
 import { fetch } from 'scripting'
 import { _h, _e, _d, _n, _c, _s } from './crypto'
 import { record, clearHistory } from './history'
-import { setName } from './settings'
+import { setName, getFullSpeedCap, setFullSpeedCap } from './settings'
 
 // DOM 的 Storage class 类型与 Scripting 全局 Storage 冲突，手动 cast
 const AppStorage = Storage as unknown as {
@@ -72,19 +72,20 @@ export async function loadAccount(selector?: string, limit?: number): Promise<Ac
   if (!tel) throw new CmccError('no_cred', `没有尾号 ${want} 的账号`)
 
   lastError.delete(tel)
-  const cached = readCache(tel)
-  if (cached && Date.now() - cached.fetchedAt < CACHE_TTL_MS) return { ...cached, stale: false }
+  const cached = readRawCache(tel)
+  if (cached && Date.now() - cached.fetchedAt < CACHE_TTL_MS) return { ...applyFullSpeedCap(tel, cached), stale: false }
 
   try {
     const job = (isTelecom(tel) ? loadTelecom(tel) : isUnicom(tel) ? loadUnicom(tel) : loadCmcc(tel)).then(account => {
-      writeCache(tel, account)
-      record(tel, account)
-      return account
+      writeCache(tel, account)   // 缓存存运营商原始口径, 改全速额度不用重新查询
+      const shown = applyFullSpeedCap(tel, account)
+      record(tel, shown)         // 历史记全速剩余, 近 7 天 / 预测才有意义
+      return shown
     })
     return await (limit ? Promise.race([job, timeout(limit)]) : job)
   } catch (err) {
     lastError.set(tel, err as Error)
-    if (cached && Date.now() - cached.fetchedAt < STALE_OK_MS) return { ...cached, stale: true }
+    if (cached && Date.now() - cached.fetchedAt < STALE_OK_MS) return { ...applyFullSpeedCap(tel, cached), stale: true }
     throw err
   }
 }
@@ -323,13 +324,32 @@ function parseLedger(book: any): LedgerItem[] | undefined {
 // 缓存层 — Storage (NSUserDefaults 底层, 不进 iCloud, 不同步)
 // 只存查询结果, 不存凭证
 // ────────────────────────────────────────────────────────────
-export function readCache(tel: string): Account | null {
+function readRawCache(tel: string): Account | null {
   try {
     const s = AppStorage.get<string>(CACHE_KEY + tel)
     return s ? JSON.parse(s) as Account : null
   } catch {
     return null
   }
+}
+
+/** 缓存结果 (已按手动全速额度换算, 见 applyFullSpeedCap) */
+export function readCache(tel: string): Account | null {
+  const raw = readRawCache(tel)
+  return raw ? applyFullSpeedCap(tel, raw) : null
+}
+
+/**
+ * 手动全速额度: 不限量套餐运营商只给已用量, 用户在账号详情里填全速额度 (GB) 后,
+ * 通用流量按「已用 / 全速额度」显示, 剩余 = 额度 - 已用 (超了记 0, 已用照实显示).
+ * 没填额度时原样返回; 填了就以额度为准, 不管运营商给的总量是 0 还是一个大数.
+ */
+export function applyFullSpeedCap(tel: string, a: Account): Account {
+  const gb = getFullSpeedCap(tel)
+  if (!gb || !a.general) return a
+  const totalMB = gb * 1024
+  const usedMB = a.general.usedMB
+  return { ...a, general: { ...a.general, totalMB, usedMB, remainMB: Math.max(0, totalMB - usedMB), capped: true } }
 }
 
 function writeCache(tel: string, account: Account): void {
@@ -433,6 +453,7 @@ export async function removeAccount(tel: string): Promise<void> {
   AppStorage.remove(CACHE_KEY + tel)
   clearHistory(tel)
   setName(tel, '')
+  setFullSpeedCap(tel, undefined)
 }
 
 /** 清掉所有账号的查询缓存, 下次刷新实时查询 */

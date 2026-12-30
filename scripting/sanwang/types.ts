@@ -8,10 +8,14 @@
 export type Carrier = 'cmcc' | 'unicom' | 'telecom'
 
 export type FlowPart = {
-  /** 单位 MB */
+  /** 单位 MB; 不限量且未设全速额度时为 0 */
   totalMB: number
   usedMB: number
   remainMB: number
+  /** 运营商口径为不限量 (达量限速), 已用量仍有效 */
+  unlimited?: boolean
+  /** totalMB / remainMB 是按用户手动填写的全速额度算的, 不是运营商返回的 */
+  capped?: boolean
 }
 
 export type UserInfo = {

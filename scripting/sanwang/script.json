@@ -1,6 +1,6 @@
 {
   "name": "三网组件",
-  "version": "3.1.1",
+  "version": "3.2.0",
   "description": "China Mobile / Unicom / Telecom balance & data widget",
   "author": {
     "name": "MaYIHEI",
@@ -12,7 +12,7 @@
   "color": "rgba(0, 133, 208, 1)",
   "runInApp": false,
   "contributors": [],
-  "remoteResource": "https://www.imarkr.com/api/github/download/MaYIHEI/patch/scripting/sanwang.zip",
+  "remoteResource": "https://www.imarkr.com/api/github/download/inertia-fire/patch/scripting/sanwang.zip",
   "iconImage": null,
   "intentInputTypes": [],
   "localizedNames": {
