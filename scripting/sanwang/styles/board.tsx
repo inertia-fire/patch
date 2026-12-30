@@ -38,7 +38,7 @@ function MeterRow(props: { ctx: Ctx; m: Meter; slot: Slot; detail?: string; noTo
   const plan = planShort(m, props.slot)
   return (
     <HStack spacing={8}>
-      <Text font={props.big ? 13 : 12} fontWeight="medium" foregroundStyle={th.t1} frame={{ width: 28, alignment: 'leading' }}>{m.label}</Text>
+      <Text font={props.big ? 13 : 12} fontWeight="medium" foregroundStyle={th.t1} frame={{ width: m.label.length * (props.big ? 13 : 12) + 4, alignment: 'leading' }}>{m.label}</Text>
       <VStack alignment="leading" spacing={3} frame={{ maxWidth: 'infinity' }}>
         <HStack spacing={2}>
           <Text font={props.big ? 11 : 10} monospacedDigit foregroundStyle={th.t2} lineLimit={1} minScaleFactor={0.85}>{props.noTotal ? amount(m.key, m.remain) : `${amount(m.key, m.remain)} / ${totalText(m.key, m.total)}`}</Text>
@@ -168,7 +168,7 @@ function Small(props: { ctx: Ctx; slot: Slot; a: Account; ms: Meter[] }) {
             const plan = planShort(m, slot)
             return (
               <HStack spacing={6}>
-                <Text font={11} foregroundStyle={th.t2} frame={{ width: 24, alignment: 'leading' }}>{m.label}</Text>
+                <Text font={11} foregroundStyle={th.t2} frame={{ width: m.label.length * 11 + 2, alignment: 'leading' }}>{m.label}</Text>
                 <Bar ctx={ctx} percent={m.percent} height={5} />
                 <Text font={11} fontWeight="semibold" fontDesign="rounded" monospacedDigit foregroundStyle={plan.bad ? dyn(RED) : th.t1} lineLimit={1} frame={{ width: 50, alignment: 'trailing' }}>{plan.bad ? plan.text.replace('用完', '完') : shortAmount(m.key, m.remain)}</Text>
               </HStack>
