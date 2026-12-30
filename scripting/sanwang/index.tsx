@@ -35,9 +35,9 @@ import {
 } from 'scripting'
 import type { Color } from 'scripting'
 
-import { importFromBoxJS, telecomRaw, removeAccount, clearCache, listAccounts, setAccountOrder, feeRaw, CmccError } from './api'
+import { importFromBoxJS, telecomRaw, removeAccount, clearCache, listAccounts, setAccountOrder, feeRaw, formatFlow, CmccError } from './api'
 import { Page, Card, Stage, Grid, Block, Panel, NavTile, Group, ActionRow, InfoRow, PickerRow, Chip, SmallButton } from './kit'
-import { getData, setData, getLook, setLook, getDefaults, setDefault, getNames, setName, RECOMMENDED_BG, type Look, type Family, type DataPrefs } from './settings'
+import { getData, setData, getLook, setLook, getDefaults, setDefault, getNames, setName, getFullSpeedCap, setFullSpeedCap, RECOMMENDED_BG, type Look, type Family, type DataPrefs } from './settings'
 import { metersOf, amount, starText, levelTag, pointsText, netText, errorText, hhmm, chunk, CARRIER_NAME, type Slot } from './ui'
 import { STYLES, MULTI, NEEDS_HIST, stylesFor, styleById, paramOf, renderStyle, type StyleDef } from './styles/index'
 import { loadSlots, sampleSlots, cachedSlots } from './slots'
@@ -48,9 +48,9 @@ import { TelecomAuthPage } from './telecom_auth'
 declare const Safari: { openURL(url: string): Promise<boolean> }
 
 const BRANCH = 'main'
-const REMOTE_META = `https://raw.githubusercontent.com/MaYIHEI/patch/${BRANCH}/scripting/sanwang/script.json`
-const PACKAGE_URL = `https://www.imarkr.com/api/github/download/MaYIHEI/patch/scripting/sanwang.zip?branch=${BRANCH}`
-const HOMEPAGE = 'https://github.com/MaYIHEI/patch/tree/main/scripting/sanwang'
+const REMOTE_META = `https://raw.githubusercontent.com/inertia-fire/patch/${BRANCH}/scripting/sanwang/script.json`
+const PACKAGE_URL = `https://www.imarkr.com/api/github/download/inertia-fire/patch/scripting/sanwang.zip?branch=${BRANCH}`
+const HOMEPAGE = 'https://github.com/inertia-fire/patch/tree/main/scripting/sanwang'
 const BG_PATH = () => Path.join(FileManager.appGroupDocumentsDirectory, 'cmcc', 'background.jpg')
 
 async function main() {
@@ -565,6 +565,21 @@ function AccountDetail(props: { slot: Slot; reload: (force?: boolean) => Promise
     dismiss()
   }
 
+  const cap = getFullSpeedCap(slot.tel)
+  async function editCap() {
+    const text = await Dialog.prompt({
+      title: '全速流量额度 (GB)',
+      message: '不限量套餐达量限速的阈值, 如 40。填了以后小组件按「已用 / 全速额度」显示全速流量剩余; 留空恢复不限量口径 (只显示已用)',
+      defaultValue: cap ? String(cap) : '', placeholder: '如 40', keyboardType: 'decimalPad',
+    })
+    if (text === null) return
+    const gb = Number(text.trim())
+    if (text.trim() && !(gb > 0 && gb <= 10000)) return Dialog.alert({ title: '没有修改', message: '请填大于 0 的 GB 数, 如 40 或 40.5; 留空是清除' })
+    setFullSpeedCap(slot.tel, text.trim() ? gb : undefined)
+    await props.reload()
+    dismiss()
+  }
+
   async function diag() {
     setRaw('查询中...')
     setRawReady(false)
@@ -588,7 +603,8 @@ function AccountDetail(props: { slot: Slot; reload: (force?: boolean) => Promise
         <Group title="套餐与账户" note={`更新于 ${hhmm(a.fetchedAt)}${a.stale ? ' · 网络失败, 显示的是缓存' : ''}; 本机已记录 ${slot.hist?.days ?? 0} 天历史`}>
           <InfoRow icon="yensign.circle" title={a.balance < 0 ? '已欠费' : '话费余额'} value={`¥${a.balance.toFixed(2)}`} color={a.balance < 10 ? 'systemRed' : undefined} />
           {a.monthFee !== undefined ? <InfoRow icon="creditcard" title="本月消费" value={`¥${a.monthFee.toFixed(2)}`} /> : null}
-          {metersOf(a).map(m => <InfoRow icon={m.key === 'voice' ? 'phone' : m.key === 'tgt' ? 'square.stack.3d.up' : 'antenna.radiowaves.left.and.right'} title={m.key === 'voice' ? '语音' : `${m.label}流量`} value={`剩 ${amount(m.key, m.remain)} / ${amount(m.key, m.total)}`} />)}
+          {metersOf(a).map(m => <InfoRow icon={m.key === 'voice' ? 'phone' : m.key === 'tgt' ? 'square.stack.3d.up' : 'antenna.radiowaves.left.and.right'} title={m.key === 'voice' ? '语音' : `${m.label}流量`} value={m.label === '全速' ? `已用 ${amount(m.key, m.used)} · 剩 ${amount(m.key, m.remain)} / ${amount(m.key, m.total)}` : `剩 ${amount(m.key, m.remain)} / ${amount(m.key, m.total)}`} />)}
+          {a.general?.unlimited && !a.general.capped ? <InfoRow icon="antenna.radiowaves.left.and.right" title="通用流量" value={`已用 ${formatFlow(a.general.usedMB)} · 不限量`} /> : null}
           <InfoRow icon="star" title="积分" value={pointsText(a)} />
           {a.user?.starLevel ? <InfoRow icon="rosette" title="星级" value={`${starText(a)} · ${a.user.starScore ?? '-'}分`} /> : null}
           {a.user?.member ? <InfoRow icon="rosette" title="会员" value={a.user.member} /> : null}
@@ -600,6 +616,9 @@ function AccountDetail(props: { slot: Slot; reload: (force?: boolean) => Promise
           <InfoRow icon="exclamationmark.triangle" color="systemOrange" title={errorText(slot.error, slot.carrier).title} />
         </Group>
       )}
+      <Group title="全速流量" note={cap ? `按全速额度 ${cap} GB 显示已用和剩余, 超过额度后剩余记 0。改额度不用重新查询; 近 7 天和预测从设置后开始按全速剩余记录。` : '不限量套餐 (达量限速) 运营商不给总量, 小组件只能显示语音。填上全速额度后, 按已用量显示全速流量的已用、剩余和进度。'}>
+        <ActionRow icon="gauge.with.dots.needle.50percent" title="全速流量额度" value={cap ? `${cap} GB` : '未设置'} action={editCap} />
+      </Group>
       <Group title="备注" note="小组件参数里写了备注时, 以参数为准。">
         <ActionRow icon="pencil" title="备注" value={getNames()[slot.tel] || '未设置'} action={rename} />
       </Group>

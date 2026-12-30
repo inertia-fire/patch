@@ -23,7 +23,7 @@ const read = (tel: string) => AppStorage.get<Snap[]>(KEY + tel) ?? []
 export function record(tel: string, a: Account): void {
   const snap: Snap = {
     t: a.fetchedAt, bal: a.balance, fee: a.monthFee,
-    gen: a.general?.remainMB, tgt: a.targeted?.remainMB, voice: a.voice?.total ? a.voice.remain : undefined,
+    gen: a.general && a.general.totalMB > 0 ? a.general.remainMB : undefined, tgt: a.targeted && a.targeted.totalMB > 0 ? a.targeted.remainMB : undefined, voice: a.voice?.total ? a.voice.remain : undefined,
   }
   const list = read(tel)
   if (list.length && snap.t - list[list.length - 1].t < MERGE_MS) list.pop()
